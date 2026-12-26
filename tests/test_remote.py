@@ -274,6 +274,19 @@ async def test_undecodable_message_does_not_raise(
     assert "Couldn't parse as RemoteMessage" in caplog.text
 
 
+async def test_find_my_remote_feature_property(remote_factory: Callable[..., RemoteHarness]) -> None:
+    """The is_find_my_remote_enabled property is updated according to negotiated features."""
+    harness = remote_factory()
+    harness.receive(configure_msg(int(ALL_FEATURES | Feature.FIND_MY_REMOTE)))
+
+    (msg,) = harness.sent()
+    assert msg.remote_configure.code1 & Feature.FIND_MY_REMOTE
+    assert harness.protocol.is_find_my_remote_enabled is True
+
+    harness.receive(configure_msg(int(ALL_FEATURES & ~Feature.FIND_MY_REMOTE)))
+    assert harness.protocol.is_find_my_remote_enabled is False
+
+
 # --- sending commands ---------------------------------------------------------------
 
 

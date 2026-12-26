@@ -15,7 +15,7 @@ from androidtvremote2 import AndroidTVRemote, VoiceStream
 from androidtvremote2.androidtv_remote import _parse_name_and_mac
 from androidtvremote2.exceptions import ConnectionClosed, InvalidAuth
 from androidtvremote2.remote import VOICE_CHUNK_MS, VOICE_SAMPLE_RATE, Feature
-from androidtvremote2.remotemessage_pb2 import RemoteDirection, RemoteKeyCode, RemoteMessage
+from androidtvremote2.remotemessage_pb2 import RemoteDirection, RemoteFindMyRemoteCommand, RemoteKeyCode, RemoteMessage
 
 from .conftest import FakeTransport, parse_written
 
@@ -93,6 +93,23 @@ async def test_send_text_forwards(remote: AndroidTVRemote, connected: RemoteHarn
 
     (sent,) = connected.sent()
     assert sent.remote_ime_batch_edit.edit_info[0].text_field_status.value == "hello"
+
+
+async def test_find_my_remote_forwards(remote: AndroidTVRemote, connected: RemoteHarness) -> None:
+    """Find My Remote requests are sent."""
+    remote.send_find_my_remote()
+    remote.send_find_my_remote(activate=True)
+    remote.send_find_my_remote(activate=False)
+
+    (sent_act, sent_act2, sent_deact) = connected.sent()
+    assert sent_act.remote_find_my_remote.command == RemoteFindMyRemoteCommand.ACTIVATE
+    assert sent_act2 == sent_act
+    assert sent_deact.remote_find_my_remote.command == RemoteFindMyRemoteCommand.DEACTIVATE
+
+
+async def test_find_my_remote_feature_property_is_set(remote: AndroidTVRemote, connected: RemoteHarness) -> None:
+    """Find My Remote supported features property exists and is set."""
+    assert remote.is_find_my_remote_enabled is True
 
 
 async def answer_voice_begin(harness: RemoteHarness, session_id: int) -> None:
@@ -234,6 +251,7 @@ async def test_removing_an_unknown_callback_raises(remote: AndroidTVRemote) -> N
         ("send_key_command", ("POWER",)),
         ("send_text", ("hello",)),
         ("send_launch_app_command", ("org.xbmc.kodi",)),
+        ("send_find_my_remote", ()),
     ],
 )
 async def test_commands_after_disconnect_raise(remote: AndroidTVRemote, method: str, args: tuple[object, ...]) -> None:

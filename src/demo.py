@@ -55,6 +55,7 @@ async def _bind_keyboard(remote: AndroidTVRemote, voice_rate: int, *, push_to_ta
         "\n- 'd': Disney+"
         "\n- 'a': Amazon Prime Video"
         "\n- 'k': Kodi"
+        "\n- 'f': Find My Remote"
         "\n- 'q': quit"
         "\n- 't': send text 'Hello world' to Android TV"
         "\n- 'v': stream a voice command from the default audio input at " + str(voice_rate) + " Hz" + voice_mode + "."
@@ -137,6 +138,10 @@ async def _bind_keyboard(remote: AndroidTVRemote, voice_rate: int, *, push_to_ta
             )
         elif key.char == "w":
             await _send_voice(VOICE_FILE, remote, push_to_talk=push_to_talk)
+        elif key.char == "f":
+            if not remote.is_find_my_remote_enabled:
+                print("Device does not advertise 'Find My Remote' capability. Sending anyway.")
+            remote.send_find_my_remote()
 
 
 async def _host_from_zeroconf(timeout: float) -> str:

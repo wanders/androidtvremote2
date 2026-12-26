@@ -160,6 +160,17 @@ class AndroidTVRemote:
         return self._remote_message_protocol.volume_info
 
     @property
+    def is_find_my_remote_enabled(self) -> bool | None:
+        """Whether 'Find my remote' command is enabled on the Android TV.
+
+        Depends on the requested feature at AndroidTVRemote initialization and the supported
+        features of the device.
+        """
+        if not self._remote_message_protocol:
+            return None
+        return self._remote_message_protocol.is_find_my_remote_enabled
+
+    @property
     def is_voice_enabled(self) -> bool | None:
         """Whether voice commands are enabled on the Android TV.
 
@@ -460,6 +471,19 @@ class AndroidTVRemote:
             raise ConnectionClosed("Called send_launch_app_command after disconnect")
         prefix = "" if urlparse(app_link_or_app_id).scheme else "market://launch?id="
         self._remote_message_protocol.send_launch_app_command(f"{prefix}{app_link_or_app_id}")
+
+    def send_find_my_remote(self, activate: bool = True) -> None:
+        """Tell Android TV to make its remote play a sound to help locate it.
+
+        This does not block; it buffers the data and arranges for it to be sent out asynchronously.
+
+        :param activate: whether the remote should start playing sound (default) or stop playing sound.
+        :raises ConnectionClosed: if client is disconnected.
+        """
+        if not self._remote_message_protocol:
+            LOGGER.debug("Called send_find_my_remote after disconnect")
+            raise ConnectionClosed("Called send_find_my_remote after disconnect")
+        self._remote_message_protocol.send_find_my_remote(activate)
 
     async def start_voice(
         self,

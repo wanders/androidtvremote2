@@ -20,6 +20,7 @@ from .remotemessage_pb2 import (
     RemoteDirection,
     RemoteEditInfo,
     RemoteError,
+    RemoteFindMyRemoteCommand,
     RemoteImeBatchEdit,
     RemoteImeObject,
     RemoteKeyCode,
@@ -83,6 +84,7 @@ class Feature(IntFlag):
     POWER = 2**5
     VOLUME = 2**6
     APP_LINK = 2**9
+    FIND_MY_REMOTE = 2**11
 
 
 class RemoteProtocol(ProtobufProtocol):
@@ -134,6 +136,7 @@ class RemoteProtocol(ProtobufProtocol):
             | (Feature.IME if enable_ime else 0)
             | (Feature.VOICE if enable_voice or enable_push_to_talk else 0)
             | (Feature.PTT_ASSISTANT if enable_push_to_talk else 0)
+            | Feature.FIND_MY_REMOTE
         )
         self.is_on = False
         self.current_app = ""
@@ -166,6 +169,15 @@ class RemoteProtocol(ProtobufProtocol):
         self._cancel_idle_disconnect_task()
         if self.transport and not self.transport.is_closing():
             self.transport.close()
+
+    @property
+    def is_find_my_remote_enabled(self) -> bool:
+        """Whether 'Find my remote' command is enabled.
+
+        Determined from requested features at initialization and the supported features on the
+        device.
+        """
+        return self._active_features & Feature.FIND_MY_REMOTE == Feature.FIND_MY_REMOTE
 
     @property
     def is_voice_enabled(self) -> bool:
@@ -253,6 +265,20 @@ class RemoteProtocol(ProtobufProtocol):
         self._reset_idle_disconnect_task()
         msg = RemoteMessage()
         msg.remote_app_link_launch_request.app_link = app_link
+        self._send_message(msg)
+
+    def send_find_my_remote(self, activate: bool = True) -> None:
+        """Tell Android TV to make its remote play a sound to help locate it.
+
+        This does not block; it buffers the data and arranges for it to be sent out asynchronously.
+
+        :param activate: whether the remote should start playing sound (default) or stop playing sound.
+        """
+        self._reset_idle_disconnect_task()
+        msg = RemoteMessage()
+        msg.remote_find_my_remote.command = (
+            RemoteFindMyRemoteCommand.ACTIVATE if activate else RemoteFindMyRemoteCommand.DEACTIVATE
+        )
         self._send_message(msg)
 
     async def start_voice(
@@ -480,6 +506,8 @@ class RemoteProtocol(ProtobufProtocol):
                 LOGGER.debug("Ignoring remote_voice_begin: no client request available")
         elif msg.HasField("remote_voice_payload"):
             self._handle_voice_end(msg.remote_voice_payload)
+        elif msg.HasField("remote_find_my_remote"):
+            pass
         else:
             LOGGER.debug("Unhandled: %s", text_format.MessageToString(msg, as_one_line=True))
 
